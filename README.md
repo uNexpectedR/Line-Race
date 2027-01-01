@@ -66,6 +66,8 @@ Pushing to GitHub runs `core/test/run.sh` and builds both packages on Linux (amd
   to AudioToolbox, PulseAudio or ALSA. No microphone, no files of yours, no other addresses.
 - **Sends:** to the room: your name, looks, chat and where your runner is. To everybody, over Logos Messaging
   (`/line-race/1/standings/json`): your name, points, wins and races with a public key and a signature. Store nodes keep these for a while.
+  On the same topic, at most about every half hour: the public address of a relay that answers, without a name or signature, so that
+  players whose own search finds none can use it (`Standings::relay`, `core/src/search.h`).
 - **Stores:** in the module's own folder `runner.key` (the key that signs your points, readable only by you) and
   `standings.json`; in Basecamp's settings your name, looks, records and choices.
 
