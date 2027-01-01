@@ -103,6 +103,32 @@ Item {
         }
         MouseArea { id: ra; anchors.fill: parent; hoverEnabled: true; enabled: !cell.full; cursorShape: Qt.PointingHandCursor; onClicked: { lobby.game.snd(16, 0.4); lobby.game.enterRoom(cell.d.name); lobby.game.forceActiveFocus() } }
     }
+    component Scores: Item {                   // a board's list, or why it is empty
+        id: scores
+        property var g
+        property bool far: false               // the High Score Run's: metres and time instead of points and wins
+        property var entries: []
+        property string status: ""
+        Say { y: 7; width: parent.width; wrapMode: Text.Wrap; visible: !scores.entries.length; color: D.QUIET; text: W.boardLine(scores.g.hasCore, scores.status, scores.far) }
+        ListView {
+            id: bl
+            anchors.fill: parent
+            clip: true; boundsBehavior: Flickable.StopAtBounds
+            model: scores.entries
+            delegate: Item {
+                id: br
+                required property var modelData
+                readonly property string medal: ["", "#ffd84d", "#d5e2ff", "#ffab70"][modelData.rank] || ""
+                width: bl.width; height: 38
+                Slab { visible: br.modelData.mine; anchors { fill: parent; margins: 1; leftMargin: 4; rightMargin: 4 } radius: 4; gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: "#6635e4ff" } GradientStop { position: 1; color: "#112f62ff" } } }
+                Slab { visible: br.medal !== ""; x: 5; width: 30; height: 26; anchors.verticalCenter: parent.verticalCenter; radius: 4; color: br.medal || "transparent" }
+                Say { x: 5; width: 30; horizontalAlignment: Text.AlignHCenter; anchors.verticalCenter: parent.verticalCenter; text: br.modelData.rank; color: br.medal ? D.DARK : D.QUIET; font { weight: Font.Black; italic: true } }
+                Say { x: 46; width: parent.width - 220; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: br.modelData.name + (br.modelData.mine ? " (you)" : ""); font.pixelSize: 16; font.weight: Font.Bold }
+                Say { anchors { right: parent.right; rightMargin: 100; verticalCenter: parent.verticalCenter } text: scores.far ? W.clock(br.modelData.ticks / 60) : br.modelData.ticks || 0; color: D.QUIET }
+                Say { anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter } text: br.modelData.score; font.pixelSize: 17; font.weight: Font.Black }
+            }
+        }
+    }
     component Rule: Rectangle { width: parent ? parent.width : 0; height: 1; color: "#442f62ff" }
 
     Rectangle { anchors.fill: parent; color: D.DARK; opacity: 0.45 }
@@ -186,7 +212,7 @@ Item {
         // ---- the race: how it went, who is ready
         Page {
             id: race
-            name: "play"; here: lobby.inRoom; room: g.roomName
+            name: "play"; here: lobby.inRoom && !g.scoring; room: g.roomName
             readonly property var g: lobby.game
             readonly property bool after: g.result.length > 0
             readonly property int missing: { let n = 0; for (const p of g.roster) if (!p.bot && p.id !== g.myId && !p.ready) n++; return n }
@@ -340,6 +366,56 @@ Item {
             }
         }
 
+        // ---- the High Score Run: getting the line, a pause, how it went
+        Page {
+            id: far
+            name: "play"; here: lobby.inRoom && g.scoring; room: g.roomName
+            readonly property var g: lobby.game
+            readonly property var r: g.run
+            readonly property bool after: r.stage === "done"
+            trouble: r.stage === "broken"
+            title: g.racing ? "Paused" : after ? r.metres + " Metres" : trouble ? "That Didn't Work" : "Get Ready"
+            line: g.racing ? "The eraser waits for you." : trouble ? "The run stopped answering. Try again, or restart Basecamp." : !after ? "Drawing a new line. It takes a few seconds."
+                : !r.counts ? "No fresh line could be fetched, so this run stays on this computer." : r.newBest ? "Your best run so far. It's on its way to the leaderboard." : "Your best is " + g.rec.far + " m. The eraser is never tired."
+            Row {
+                id: ft
+                y: far.below; width: parent.width; spacing: 10
+                Repeater {
+                    model: [["This Run", far.r.metres + " m", far.after && far.r.newBest], ["Your Best", far.g.rec.far ? far.g.rec.far + " m" : "-", false], ["Your Place", far.r.place ? "#" + far.r.place : "-", false]]
+                    Item {
+                        id: ff
+                        required property var modelData
+                        width: (ft.width - 20) / 3; height: lobby.low ? 52 : 66
+                        Slab {
+                            anchors { fill: parent; leftMargin: 5; rightMargin: 5 }
+                            gradient: Gradient { GradientStop { position: 0; color: "#ff17307e" } GradientStop { position: 1; color: "#ff0d1a4c" } } border { width: 1.5; color: ff.modelData[2] ? "#99ffd84d" : "#882f62ff" }
+                            Rectangle { width: 4; height: parent.height; radius: 2; color: ff.modelData[2] ? "#ffd84d" : D.CYAN }
+                        }
+                        Text { x: 22; y: lobby.low ? 5 : 8; text: ff.modelData[1]; color: ff.modelData[2] ? "#ffd84d" : D.INK; font { pixelSize: lobby.low ? 21 : 26; weight: Font.Black; italic: true } }
+                        Text { x: 18; y: parent.height - 21; text: ff.modelData[0]; color: D.QUIET; font.pixelSize: 12 }
+                    }
+                }
+            }
+            Item {
+                id: fh
+                anchors { top: ft.bottom; topMargin: 18; left: parent.left; right: parent.right } height: 22
+                Part { text: "#" } Part { x: 46; text: "High Scores" } Part { anchors { right: parent.right; rightMargin: 100 } text: "Time" } Part { anchors.right: parent.right; text: "Metres" }
+            }
+            Rule { y: fh.y + 23 }
+            Scores { far: true; entries: far.r.entries; status: far.r.board.status; g: far.g; anchors { top: fh.bottom; topMargin: 6; left: parent.left; right: parent.right; bottom: fb.top; bottomMargin: 8 } }
+            Row {
+                id: fb
+                anchors { left: parent.left; leftMargin: 4; bottom: parent.bottom } height: 50; spacing: 14
+                Btn {
+                    main: true; width: 200; usable: far.g.racing || far.after || far.trouble
+                    text: far.g.racing ? "Keep Running" : far.after || far.trouble ? "Run Again" : "Wait..."
+                    onHit: { if (far.g.racing) far.g.menuOpen = false; else far.g.highScore(); far.g.forceActiveFocus() }
+                }
+                Btn { visible: far.g.racing; anchors.verticalCenter: parent.verticalCenter; text: "Stop Here"; onHit: { far.r.enough(); far.g.forceActiveFocus() } }
+                Cap { anchors.verticalCenter: parent.verticalCenter; visible: lobby.wide && (far.g.racing || far.after); text: far.g.racing ? "Esc" : "Space" }
+            }
+        }
+
         // ---- the games there are
         Page {
             id: games
@@ -367,6 +443,11 @@ Item {
                 id: now
                 x: games.hero ? 26 : 4; y: games.hero ? hall.y + 66 : games.below; main: true; width: 190; text: games.g.hasCore ? "Play Now" : "Play Alone"
                 onHit: { if (games.g.hasCore) games.g.quick(); else games.g.alone(); games.g.forceActiveFocus() }
+            }
+            Btn {                              // alone, for the leaderboard
+                visible: games.g.hasCore
+                x: games.hero ? now.x + now.width + 14 : parent.width - width - 4; y: games.hero ? now.y + (now.height - height) / 2 : lh.y - 6; width: 156; text: "High Score Run"
+                onHit: { games.g.highScore(); games.g.forceActiveFocus() }
             }
             Row {                              // a room of your own
                 id: own
@@ -406,16 +487,21 @@ Item {
             id: boardPage
             name: "board"
             readonly property var g: lobby.game
-            readonly property var entries: g.board.entries || []
+            property bool far: true            // the High Score Run, or the races
             title: "Leaderboard"
-            line: !g.hasCore ? "The all-time board lives on Logos Messaging and works inside Basecamp." : "One point for every person who came in behind you. Bots don't count."
+            line: !g.hasCore ? "The all-time board lives on Logos Messaging and works inside Basecamp." : !lobby.wide ? (far ? "How far you got. Every run is checked." : "A point for every person behind you.") : far ? "How far you get before the eraser does. Every run here is checked." : "One point for every person who came in behind you. Bots don't count."
+            Row {
+                anchors { right: parent.right; rightMargin: 4; top: parent.top } spacing: 6
+                Btn { text: "High Scores"; on: boardPage.far; onHit: boardPage.far = true }
+                Btn { text: "Races"; on: !boardPage.far; onHit: boardPage.far = false }
+            }
             Part { id: nh; y: boardPage.below; text: "Your Numbers" }
             Flow {
                 id: tiles
                 anchors { top: nh.bottom; topMargin: 8; left: parent.left; right: parent.right }
                 spacing: 10
                 Repeater {
-                    model: [["races", "Races"], ["wins", "Wins"], ["bestStreak", "Best Streak"], ["best", "Best Time"]]
+                    model: [["races", "Races"], ["wins", "Wins"], ["best", "Best Time"], ["far", "Best Run"]]
                     Item {
                         id: tile
                         required property var modelData
@@ -428,7 +514,7 @@ Item {
                             gradient: Gradient { GradientStop { position: 0; color: "#ff17307e" } GradientStop { position: 1; color: "#ff0d1a4c" } } border { width: 1.5; color: "#882f62ff" }
                             Rectangle { width: 4; height: parent.height; radius: 2; color: tile.light }
                         }
-                        Text { x: 22; y: lobby.low ? 5 : 8; text: tile.modelData[0] === "best" ? (tile.n ? tile.n.toFixed(1) + " s" : "-") : tile.n; color: D.INK; font { pixelSize: lobby.low ? 21 : 26; weight: Font.Black; italic: true } }
+                        Text { x: 22; y: lobby.low ? 5 : 8; text: tile.modelData[0] === "best" ? (tile.n ? tile.n.toFixed(1) + " s" : "-") : tile.modelData[0] === "far" ? (tile.n ? tile.n + " m" : "-") : tile.n; color: D.INK; font { pixelSize: lobby.low ? 21 : 26; weight: Font.Black; italic: true } }
                         Text { x: 18; y: parent.height - 21; text: tile.modelData[1]; color: D.QUIET; font.pixelSize: 12 }
                     }
                 }
@@ -437,31 +523,10 @@ Item {
                 id: bh
                 anchors { top: tiles.bottom; topMargin: 20; left: parent.left; right: parent.right } height: 22
                 Part { text: "#" } Part { x: 46; text: "All Time" }
-                Part { anchors { right: parent.right; rightMargin: 100 } text: "Wins" } Part { anchors.right: parent.right; text: "Points" }
+                Part { anchors { right: parent.right; rightMargin: 100 } text: boardPage.far ? "Time" : "Wins" } Part { anchors.right: parent.right; text: boardPage.far ? "Metres" : "Points" }
             }
             Rule { y: bh.y + 23 }
-            Say {
-                y: bh.y + 36; width: parent.width; wrapMode: Text.Wrap; visible: !boardPage.entries.length; color: D.QUIET
-                text: W.boardLine(boardPage.g.hasCore, boardPage.g.board.status || "")
-            }
-            ListView {
-                id: bl
-                anchors { top: bh.bottom; topMargin: 6; left: parent.left; right: parent.right; bottom: parent.bottom }
-                clip: true; boundsBehavior: Flickable.StopAtBounds
-                model: boardPage.entries
-                delegate: Item {
-                    id: br
-                    required property var modelData
-                    readonly property string medal: ["", "#ffd84d", "#d5e2ff", "#ffab70"][modelData.rank] || ""
-                    width: bl.width; height: 38
-                    Slab { visible: br.modelData.mine; anchors { fill: parent; margins: 1; leftMargin: 4; rightMargin: 4 } radius: 4; gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: "#6635e4ff" } GradientStop { position: 1; color: "#112f62ff" } } }
-                    Slab { visible: br.medal !== ""; x: 5; width: 30; height: 26; anchors.verticalCenter: parent.verticalCenter; radius: 4; color: br.medal || "transparent" }
-                    Say { x: 5; width: 30; horizontalAlignment: Text.AlignHCenter; anchors.verticalCenter: parent.verticalCenter; text: br.modelData.rank; color: br.medal ? D.DARK : D.QUIET; font { weight: Font.Black; italic: true } }
-                    Say { x: 46; width: parent.width - 220; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: br.modelData.name + (br.modelData.mine ? " (you)" : ""); font.pixelSize: 16; font.weight: Font.Bold }
-                    Say { anchors { right: parent.right; rightMargin: 100; verticalCenter: parent.verticalCenter } text: br.modelData.ticks || 0; color: D.QUIET }
-                    Say { anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter } text: br.modelData.score; font.pixelSize: 17; font.weight: Font.Black }
-                }
-            }
+            Scores { far: boardPage.far; g: boardPage.g; entries: (far ? g.run.entries : g.board.entries) || []; status: (far ? g.run.board.status : g.board.status) || ""; anchors { top: bh.bottom; topMargin: 6; left: parent.left; right: parent.right; bottom: parent.bottom } }
         }
 
         // ---- settings

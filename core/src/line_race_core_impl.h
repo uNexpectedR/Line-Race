@@ -7,7 +7,7 @@ struct LineRaceCorePrivate;
 
 /**
  * LineRaceCoreImpl - what is behind the Line Race view: rooms and races between players over gamekit's
- * real-time network, the sounds, and the all-time board over Logos Messaging. See game.h.
+ * real-time network, the sounds, and the all-time board over Logos Messaging. See line.h and solo_host.h.
  *
  * Module glue rules: every public method returns a JSON string, no default arguments.
  */
@@ -24,6 +24,10 @@ public:
 
     // This machine's runners in, everybody else's out. About 20 times a second.
     std::string frame(const std::string& inputJson);
+
+    // The High Score Run: one of gamekit's methods (newGame, frame, abandon, record, postScore, leaderboard,
+    // setNickname) and its arguments, a JSON list of texts.
+    std::string run(const std::string& method, const std::string& argsJson);
 
 private:
     LineRaceCorePrivate* d;

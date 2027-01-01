@@ -9,7 +9,8 @@
 #include <unistd.h>
 #include <csignal>
 #include <cstdio>
-#include "game.h"
+#include "line.h"
+#include "solo_host.h"
 #include "relay.h"
 
 int main(int argc, char** argv) {
@@ -21,6 +22,7 @@ int main(int argc, char** argv) {
         for (;;) { r.poll(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count()); usleep(1000); }
     }
     line::Game g(argv[2], nullptr, nullptr, std::getenv("LINERACE_SILENT") != nullptr);
+    auto solo = line::solo::makeHost([dir = std::string(argv[2])] { return dir; }, [] { return gk::loopback(std::make_shared<gk::LoopbackBus>()); });      // scores stay on this machine
     const int s = socket(AF_INET, SOCK_STREAM, 0); int one = 1; setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
     sockaddr_in a{}; a.sin_family = AF_INET; a.sin_port = htons((uint16_t)std::atoi(argv[1])); a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
     if (bind(s, (sockaddr*)&a, sizeof a) || listen(s, 16)) { std::perror("listen"); return 1; }
@@ -34,7 +36,8 @@ int main(int argc, char** argv) {
             if ((n = read(c, b, sizeof b)) <= 0) break; in.append(b, (size_t)n);
         }
         std::string out = "{}";
-        if (head != std::string::npos) { const std::string body = in.substr(head + 4); if (!in.rfind("POST /lobby", 0)) out = g.lobby(); else if (!in.rfind("POST /command", 0)) out = g.command(body); else if (!in.rfind("POST /frame", 0)) out = g.frame(body); }
+        if (head != std::string::npos) { const std::string body = in.substr(head + 4); if (!in.rfind("POST /lobby", 0)) out = g.lobby(); else if (!in.rfind("POST /command", 0)) out = g.command(body); else if (!in.rfind("POST /frame", 0)) out = g.frame(body);
+            else if (!in.rfind("POST /run", 0)) { const auto q = nlohmann::json::parse(body, nullptr, false); if (q.is_array() && q.size() == 2 && q[0].is_string() && q[1].is_string()) out = line::solo::call(*solo, q[0], q[1]); } }
         out = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(out.size()) + "\r\nConnection: close\r\n\r\n" + out;
         for (size_t o = 0; o < out.size();) { n = write(c, out.data() + o, out.size() - o); if (n <= 0) break; o += (size_t)n; }
         close(c);

@@ -2,7 +2,7 @@
   "name": "line_race",
   "display_name": "Line Race",
   "icon": "icon.png",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "author": "line-race",
   "type": "ui_qml",
   "category": "games",
@@ -11,7 +11,7 @@
   "dependencies": [
     {
       "name": "line_race_core",
-      "version": ">=0.1.1"
+      "version": ">=0.1.2"
     }
   ],
   "nix": {

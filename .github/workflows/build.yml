@@ -11,6 +11,8 @@ jobs:
       - uses: cachix/install-nix-action@v31
       - run: |
           if [ "$(uname)" = Linux ]; then nix shell nixpkgs#gcc -c core/test/run.sh; else core/test/run.sh; fi
+      - if: matrix.os == 'ubuntu-latest'
+        run: nix shell nixpkgs#gcc -c verifier/check.sh
       - run: ./pack.sh packages
       - uses: actions/upload-artifact@v4
         with: { name: "packages-${{ matrix.os }}", path: packages }

@@ -32,7 +32,8 @@ Item {
         property bool flashes: true
         property string records: "{}"
     }
-    property var rec: Object.assign({ races: 0, wins: 0, streak: 0, bestStreak: 0, best: 0, flat: 0, fall: 0, mean: 0, clean: 0, dodge: 0 }, JSON.parse(save.records || "{}"))
+    property var rec: Object.assign({ races: 0, wins: 0, streak: 0, bestStreak: 0, best: 0, flat: 0, fall: 0, mean: 0, clean: 0, dodge: 0, runs: 0, far: 0, posted: 0 }, JSON.parse(save.records || "{}"))
+    function keep(v) { rec = v; if (!demo) save.records = JSON.stringify(v) }
     property alias myName: save.name
     property alias myColor: save.color
     property alias myHat: save.hat
@@ -49,6 +50,9 @@ Item {
     // ---- the room, as last told
     readonly property bool hasCore: core !== null || (typeof logos !== "undefined" && logos !== null && typeof logos.callModuleAsync === "function")
     property bool solo: false                 // playing without a network
+    readonly property alias run: runs
+    readonly property bool scoring: runs.stage !== ""      // alone, as far as you get: see Run.qml
+    Run { id: runs; game: root }
     property real coreAt: 0                   // when the core last answered, and when a relay last did
     property real linkAt: 0
     property real begun: Date.now()
@@ -121,7 +125,8 @@ Item {
     property bool menuOpen: false
     property real panelAt: -9
     readonly property var stateNames: ["run", "fall", "trip", "flat", "up", "done", "zap"]
-    readonly property var signs: [
+    property var signs: []
+    readonly property var lessons: [
         { x: 9, text: "Hold D or the mouse button to run" }, { x: 27, text: "W or a double click:\njump" },
         { x: 53, text: "Run through the low one,\nor jump for the high one" }, { x: 68, text: "Let go to brake.\nWait until it has come down" },
         { x: 88, text: "The line shakes\nbefore it shoots up" }, { x: 104, text: "Space or right click:\nuse what you carry" },
@@ -157,7 +162,7 @@ Item {
     }
     // ---- a click on a room holds until you are in it, whatever happens to the room meanwhile
     property string place_: ""                // the name you clicked
-    readonly property string roomName: mode !== "playing" ? "" : solo ? "Playing Alone" : place_ || (lobby.match && lobby.match.title) || ""
+    readonly property string roomName: mode !== "playing" ? "" : scoring ? "High Score Run" : solo ? "Playing Alone" : place_ || (lobby.match && lobby.match.title) || ""
     property string wentTo: ""                // the room behind it (its number)
     property var gone: ({})                   // rooms that closed; the list still shows them for some seconds
     property int turn: 0                      // when nobody has the room open: whose turn it is to do so
@@ -188,6 +193,7 @@ Item {
     Timer { interval: root.racing ? 6000 : 1500; repeat: true; running: root.hasCore; triggeredOnStart: true; onTriggered: root.poll() }
     function setMode(m, why) {
         if (mode === m) return
+        if (scoring && m !== "playing") runs.stop()
         if (m === "menu" && place_ && !solo && (why || (mode === "playing" && !host))) {
             turn = Math.max(0, people().map(p => p.id).sort((a, b) => a - b).slice(1).indexOf(myId))      // the first number was the host
             lost()
@@ -228,6 +234,21 @@ Item {
     function alone() {
         place_ = ""; again.stop(); if (hasCore && !solo && mode !== "menu") command({ do: "leave" })
         setMode("menu"); solo = true; local = Local.makeLocal(localSeed); setMode("playing")
+    }
+    function highScore() {
+        if (!scoring) { place_ = ""; again.stop(); if (hasCore && !solo && mode !== "menu") command({ do: "leave" }); setMode("menu"); solo = true }
+        setMode("playing"); phase = "ready"; w = null; result = []; menuOpen = false; error = ""
+        roster = [{ id: 1, name: myName || "Runner", color: myColor, hat: owns(myHat) ? myHat : 0, wear: myWear }]; who = { 1: roster[0] }; myId = 1; host = false
+        runs.start()
+    }
+    function beginRun(world) {
+        w = world; me = R.by(w, 1); bots = []; signs = rec.runs < 3 ? [{ x: 9, text: "Hold D or the mouse button to run.\nThe eraser is coming!" }] : []
+        cleanUp(); counted = 1; t0 = now; cx = me.x - 7; beat = 1 / 60; slow = 0; phase = "run"
+    }
+    function endRun() { phase = "ready"; menuOpen = false; panelAt = now; mouseHold = keyHold = cruise = false }
+    function cleanUp() {
+        heard = 0; counted = 4; dust = []; talk = []; news = []; pendingEv = []
+        wantJump = wantUse = cruise = false; item = ""; place = 0; flash = jolt = 0; strikeAt = 4; alarm = ""; watch = 0
     }
 
     function forOthers(e) {                   // what happened to a runner moved here
@@ -283,8 +304,7 @@ Item {
         me = R.by(w, myId)
         const soft = rec.races < 5 && race.racers.filter(i => i < 200).length === 1 ? 0.15 : 0      // your first races against bots alone are easier
         bots = race.racers.filter(mine).map((i, k) => R.makeBot(i, i === myId ? 0.93 : 0.92 - (k % 5) * 0.05 - soft, race.seed))
-        w.t = Math.max(-3, race.t); heard = 0; counted = 4; dust = []; talk = []; news = []; pendingEv = []
-        wantJump = wantUse = cruise = false; item = ""; place = 0; flash = jolt = 0; strikeAt = 4; alarm = ""; watch = 0
+        w.t = Math.max(-3, race.t); cleanUp(); signs = rec.races < 3 ? lessons : []
         cx = (me ? me.x : 2) - 7
         phase = "run"
     }
@@ -314,8 +334,7 @@ Item {
             if (done) { v.races++; v.best = v.best ? Math.min(v.best, res[at - 1][1]) : res[at - 1][1]; if (!c.fall && !c.flat && !c.hit && !c.bonk && !c.shot && !c.zap) v.clean++ }
             if (done && at === 1) { v.wins++; v.streak++; v.bestStreak = Math.max(v.bestStreak, v.streak) } else v.streak = 0
             if (v.streak > 1) facts.push(["In A Row", v.streak + " wins"])
-            rec = v
-            if (!demo) save.records = JSON.stringify(v)
+            keep(v)
             D.HATS.forEach((h, i) => { if (!had[i] && owns(i)) open = h.name })
         }
         last = { place: done ? at : 0, of: of, line: line, awards: aw.slice(0, 2), open: open, facts: facts }
@@ -358,15 +377,21 @@ Item {
     }
     function getReady() {                     // a click left over from the race doesn't count
         if (now - panelAt < 0.5 || phase !== "ready") return
-        ready = !ready; snd(16, 0.6)
+        snd(16, 0.6)
+        if (scoring) { if (runs.stage === "done" || runs.stage === "broken") highScore(); return }
+        ready = !ready
         if (solo) exchange()
     }
 
     // ---- time
     function tick(dt) {
         now += dt
-        if (racing) advance()
-        if (mode === "playing") {
+        if (scoring) {
+            runs.tick(dt)
+            if (racing) { if (runs.stage === "run" && !menuOpen) advance(); else t0 += dt }
+            if (sounds.length && now - sent > 0.03) { sent = now; call("frame", [JSON.stringify({ vol: volume, snd: sounds })], null); sounds = [] }
+        } else if (racing) advance()
+        if (mode === "playing" && !scoring) {
             const since = now - sent
             if (solo ? since > 0.05 : !waiting && (since > (racing ? 0.05 : 0.15) || (sounds.length && since > 0.012))) exchange()
         }
@@ -461,7 +486,7 @@ Item {
             if (!eye || eye.fin) eye = o.find(p => !p.fin) || me || o[0]
             if (racing && eye !== me) watch = eye.id
         }
-        const far = eye.x - 5.2 - eye.v * 0.12
+        const far = eye.x - 5.2 - eye.v * 0.12 - (scoring ? 3.2 * Math.max(0, Math.min(1, (13 - runs.behind) / 5)) : 0)      // you see the eraser coming
         if (Math.abs(far - cx) > 40) cx = far
         cx += (far - cx) * (1 - Math.exp(-dt * 7))
         let warn = ""
@@ -496,7 +521,7 @@ Item {
             const c = getContext("2d")
             if (root.w) {
                 const o = { S: px, w: root.width, h: root.height, fine: root.fine, crowd: true, cx: root.cx + root.shake[0], cy: root.cy + root.shake[1], me: root.me ? root.myId : 0, who: root.who,
-                            signs: root.rec.races < 3 ? root.signs : [], dust: root.dust, talk: root.talk }
+                            signs: root.signs, dust: root.dust, talk: root.talk }
                 D.world(c, root.w, o); labels.list = o.out
             }
             else c.clearRect(0, 0, width, height)
@@ -518,8 +543,8 @@ Item {
         if (!root.entered) { if ((k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space) && root.made) root.enter(); e.accepted = true; return }
         if (k === Qt.Key_Escape) { if (root.racing) root.menuOpen = !root.menuOpen }
         else if (!root.racing && root.mode === "playing" && (k === Qt.Key_Space || k === Qt.Key_Return || k === Qt.Key_Enter)) root.getReady()
-        else if (root.mode === "playing" && (k === Qt.Key_T || ((k === Qt.Key_Return || k === Qt.Key_Enter) && root.racing))) root.typing = true
-        else if (root.mode === "playing" && k >= Qt.Key_1 && k <= Qt.Key_4) root.speak(root.quick4[k - Qt.Key_1])
+        else if (root.mode === "playing" && !root.scoring && (k === Qt.Key_T || ((k === Qt.Key_Return || k === Qt.Key_Enter) && root.racing))) root.typing = true
+        else if (root.mode === "playing" && !root.scoring && k >= Qt.Key_1 && k <= Qt.Key_4) root.speak(root.quick4[k - Qt.Key_1])
         else if (k === Qt.Key_Right || k === Qt.Key_D) { root.keyHold = true; root.cruise = false }
         else if (k === Qt.Key_Up || k === Qt.Key_W) root.wantJump = true
         else if (k === Qt.Key_Space) root.wantUse = true
@@ -540,6 +565,7 @@ Item {
         }
         Item {
             id: strip
+            visible: !root.scoring
             anchors { top: parent.top; topMargin: 32; horizontalCenter: parent.horizontalCenter }
             width: parent.width * 0.5; height: 20
             Rectangle { width: parent.width; height: 3; radius: 2; y: 9; color: D.BLUE }
@@ -558,8 +584,20 @@ Item {
         }
         Text {
             anchors { left: parent.left; top: parent.top; leftMargin: 28; topMargin: 14 }
+            visible: !root.scoring
             text: !root.place ? "Watching" : root.place + (root.place > 3 ? "th" : ["", "st", "nd", "rd"][root.place])      // never more than 20
             color: root.place === 1 ? D.CYAN : D.INK; font.pixelSize: root.place ? 40 : 26; font.weight: Font.Black
+        }
+        Column {                              // the High Score Run: how far, and how near the eraser is
+            visible: root.scoring
+            anchors { left: parent.left; top: parent.top; leftMargin: 28; topMargin: 12 }
+            Text { text: runs.metres + " m"; color: root.rec.far > 0 && runs.metres > root.rec.far ? "#ffd84d" : D.INK; font.pixelSize: 40; font.weight: Font.Black }
+            Text { visible: root.rec.far > 0; text: runs.metres > root.rec.far ? "New best" : "Best " + root.rec.far + " m"; color: D.QUIET; font.pixelSize: 16; font.weight: Font.DemiBold }
+        }
+        Text {
+            visible: root.scoring && runs.stage === "run" && runs.behind < 30
+            anchors { right: parent.right; top: parent.top; rightMargin: 28; topMargin: 20 }
+            text: "Eraser " + Math.max(0, Math.round(runs.behind)) + " m"; color: runs.behind < 9 ? D.HOT : D.QUIET; font.pixelSize: runs.behind < 9 ? 26 : 18; font.weight: Font.Black
         }
         Column {
             anchors { horizontalCenter: parent.horizontalCenter; top: strip.bottom; topMargin: 14 }
@@ -591,7 +629,7 @@ Item {
             anchors { bottom: parent.bottom; bottomMargin: 10; horizontalCenter: parent.horizontalCenter }
             spacing: 16; transformOrigin: Item.Bottom; scale: Math.min(1, (parent.width - 24) / Math.max(1, implicitWidth))
             Repeater {
-                model: root.watch > 0 || !root.me ? [["Enter", "Chat"], ["Esc", "Menu"]]
+                model: root.scoring ? [["D", "Run"], ["Let go", "Brake"], ["W", "Jump"], ["Esc", "Pause"]] : root.watch > 0 || !root.me ? [["Enter", "Chat"], ["Esc", "Menu"]]
                     : [["D", "Run"], ["Let go", "Brake"], ["W", "Jump"], ["Space", "Item"], ["Enter", "Chat"], ["Esc", "Menu"]]
                 Row {
                     required property var modelData

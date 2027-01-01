@@ -2,12 +2,12 @@
   "name": "line_race_core",
   "display_name": "Line Race Core",
   "icon": "icon.png",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "author": "line-race",
   "type": "core",
   "interface": "universal",
   "category": "games",
-  "description": "The network, the sounds and the all-time board behind Line Race: rooms for up to 20 runners over gamekit's real-time network, signed scores over Logos Messaging.",
+  "description": "The network, the sounds, the boards and the High Score Run behind Line Race: rooms for up to 20 runners over gamekit's real-time network, and scores over Logos Messaging that everybody checks by replaying the run.",
   "main": "line_race_core_plugin",
   "dependencies": [],
   "optional_dependencies": [
@@ -18,11 +18,13 @@
     "packages": {
       "build": [
         "libsodium",
-        "tinycbor"
+        "tinycbor",
+        "curl"
       ],
       "runtime": [
         "libsodium",
-        "tinycbor"
+        "tinycbor",
+        "curl"
       ]
     },
     "external_libraries": [

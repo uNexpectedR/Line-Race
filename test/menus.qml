@@ -12,8 +12,24 @@ Item {
     property int relays: 1
     property bool dead: false                 // the core says nothing
     readonly property var rooms: [["Thunder Road", 7], ["Bean Street", 20], ["My Own Place", 2]].map((r, i) => ({ id: "r" + i, name: r[0], players: r[1], max: 20, info: "racing 1", ping: 20 }))
+    property var ran: []                      // what the High Score Run asked for
+    property int games: 0
+    property var late: null                   // the answer to newGame, kept back
+    property bool slow: false
+    property bool counted: true
+    property real t: 0
+    readonly property var far: [["Zed", 900, false], ["ada", 700, true], ["ada", 300, true]].map((e, i) => ({ rank: i + 1, name: e[0], score: e[1], mine: e[2], ticks: 7200 + i * 60 }))
+    function running(a, cb) {
+        const what = a[0], q = JSON.parse(a[1]); if (what !== "frame" && what !== "leaderboard") ran.push(what)
+        if (what === "newGame") { t = 0; const r = JSON.stringify({ ok: true, gameId: "g" + ++games, claimable: counted }); if (slow) late = () => cb(r); else cb(r); return }
+        if (what === "leaderboard") { cb(JSON.stringify({ ok: true, status: "online", entries: far })); return }
+        if (what !== "frame") { if (cb) cb(JSON.stringify({ ok: true, score: 41 })); return }
+        const i = JSON.parse(q[1]), over = i.stop === true; t += 1 / 60
+        cb(JSON.stringify({ ok: true, t: t, me: [2 + t * 8, 0, 8, 0, 0, true, i.hold], rub: -25, rubV: 0, metres: over ? 41 : Math.floor(t * 8), made: 2, things: [[0, 36, 39, 0], [1, 60, 1.1, 0.2]], ev: [], over: over, check: { state: over ? "done" : "", result: { ok: true } } }))
+    }
     function answer(n, a, cb) {
         if (dead) return
+        if (n === "run") { running(a, cb); return }
         if (n === "command") { const c = JSON.parse(a[0]); said.push(c); if (c.do === "host" || c.do === "join") state_ = "playing"; if (c.do === "leave") state_ = "menu" }
         const r = { ok: true, state: state_, me: 1, host: true, relaysUp: relays, rooms: rooms, board: { status: "online", entries: [] } }
         if (n === "frame" && state_ === "playing") Object.assign(r, { rv: 1, roster: [{ id: 1, name: "Ada", color: 0, hat: 0, wear: [0, 0, 0, 0, 0], ready: false, bot: false }], race: { no: 0, seed: 1, phase: "ready", t: 0, left: 0, racers: [], bots: JSON.parse(a[0]).crew || 0 }, result: [], s: [], ev: [] })
@@ -41,6 +57,22 @@ Item {
                 g = view.createObject(all, { patience: 1500, myName: "Ada", made: true, entered: true }); tryCompare(g, "net", "core", 4000); verify(line().line.startsWith("The online part")); all.dead = false; tryCompare(g, "net", "relay", 2500); g.destroy(); wait(50)
             }
             all.relays = 1
+        }
+        function test_far_data() { return [{ tag: "large", w: 1000, h: 640 }, { tag: "small", w: 642, h: 440 }] }
+        function test_far(d) {                // the High Score Run from the first click to the board
+            all.width = d.w; all.height = d.h; all.state_ = "menu"; all.ran = []; all.slow = false; all.counted = true; g = view.createObject(all, { myName: "ada", made: true, entered: true }); waitForRendering(all); wait(300)
+            tap(btn("High Score Run")); tryVerify(() => g.racing && g.run.metres > 2); compare(g.strip, undefined); verify(g.scoring)
+            keyPress(Qt.Key_D); tryVerify(() => g.me.hold); keyRelease(Qt.Key_D); const j = g.run.jumps; keyClick(Qt.Key_W); tryCompare(g.run, "jumps", j + 1); keyClick(Qt.Key_Return); verify(!g.typing)
+            keyClick(Qt.Key_Escape); wait(300); const m = g.run.metres; wait(200); compare(g.run.metres, m); tap(btn("Keep Running")); tryVerify(() => g.run.metres > m)
+            keyClick(Qt.Key_Escape); wait(300); tap(btn("Stop Here")); tryVerify(() => !g.racing && g.run.stage === "done", 4000); wait(300)
+            compare(g.rec.far, 41); compare(g.run.newBest, true); compare(g.rec.posted, 41); compare(g.run.place, 2); compare(g.run.entries.length, 2); word("41 Metres"); compare(all.ran.filter(x => x === "postScore").length, 1)
+            tap(btn("Run Again")); tryVerify(() => g.racing); verify(all.ran.indexOf("abandon") > 0); keyClick(Qt.Key_Escape); wait(300); tap(btn("Stop Here")); tryVerify(() => !g.racing && g.run.stage === "done", 4000)
+            compare(all.ran.filter(x => x === "postScore").length, 1); compare(g.run.newBest, false)                            // not better: not sent
+            wait(700); all.counted = false; keyClick(Qt.Key_Space); tryVerify(() => g.racing); g.rec = Object.assign({}, g.rec, { far: 5, posted: 5 }); keyClick(Qt.Key_Escape); wait(300); tap(btn("Stop Here")); tryVerify(() => !g.racing && g.run.stage === "done", 4000)
+            compare(g.rec.far, 41); compare(g.rec.posted, 5); compare(all.ran.filter(x => x === "postScore").length, 1); all.counted = true       // without a connection it stays here
+            page("Leaderboard"); word("Zed"); tap(btn("Races")); tap(btn("High Scores")); page("Play"); tap(btn("Leave")); verify(!g.scoring); compare(g.mode, "menu"); wait(300)
+            all.slow = true; tap(btn("High Score Run")); compare(g.run.stage, "wait"); wait(300); verify(!btn("Wait...").usable); tap(btn("Leave")); const n = all.ran.length; all.late(); all.slow = false      // left before the line came
+            compare(all.ran[all.ran.length - 1], "abandon"); compare(all.ran.length, n + 1); compare(g.mode, "menu"); g.destroy(); wait(50)
         }
         function test_clicks_data() { return [{ tag: "large", w: 1000, h: 640 }, { tag: "small", w: 642, h: 440 }] }
         function test_clicks(d) {

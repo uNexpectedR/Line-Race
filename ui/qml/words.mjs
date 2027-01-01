@@ -70,11 +70,12 @@ export function pick(list, n) { return list[Math.abs(Math.floor(n)) % list.lengt
 export function fill(s, a, b, n) { return s.replace("{a}", a).replace("{b}", b).replace("{n}", n) }
 
 // why the leaderboard is still empty; what the network itself says is never shown
-export function boardLine(core, status) {
+export function boardLine(core, status, far) {
     if (!core) return "The leaderboard works inside Basecamp."
-    if (status === "online") return "Nobody is on it yet. Beat one person and you're first."
+    if (status === "online") return far ? "Nobody is on it yet. Do a High Score Run and you're first." : "Nobody is on it yet. Beat one person and you're first."
     if (status.indexOf("delivery_module") >= 0 || status === "not available") return "The leaderboard needs the Delivery Module. Install it in Basecamp's Package Manager, then restart Basecamp. Racing works without it."
     if (/kademlia|libp2p/i.test(status)) return "The leaderboard needs the libp2p Module. Install it in Basecamp's Package Manager, then restart Basecamp. Racing works without it."
     if (/error|fail/i.test(status)) return "The leaderboard can't connect right now. It keeps trying, and racing works without it."
     return "Connecting..."
 }
+export function clock(s) { s = Math.round(s || 0); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") }

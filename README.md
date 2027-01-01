@@ -12,6 +12,9 @@ you pick up a cork gun, thunder, a stink cloud, an eraser and more, and use them
 | Say something | Enter; 1 to 4 are ready-made |
 | Menu | Esc |
 
+**High Score Run** is the same line, alone and without an end. An eraser comes after you, faster all the time, and every mistake
+costs you some of your lead. The metres you get go on the leaderboard, where every run is checked.
+
 ## Install
 
 In Basecamp, open **Settings > Package Repositories**, add this address and install Line Race under **Applications**:
@@ -37,6 +40,11 @@ For macOS (Apple chips) and Linux (x86_64 and arm64, glibc 2.38 or newer).
   same room at once, whoever is alone moves over; when the host leaves, the others go back in by themselves.
 - **The all-time board** travels over Logos Messaging (`core/src/standings.cpp`). Every total is signed by its runner. That
   proves who says it, not that it's true: a changed copy of the game could claim more.
+- **The High Score Run** is moved by the core instead (`core/src/solo.cpp`): whole numbers only, 60 steps a second, one random
+  seed. A run is its seed and the moments you pressed something, mostly under 200 bytes, so anybody can run it again and has to
+  get the same metres. The seed comes from a public random number of that minute (drand) and a key made for that run.
+  Every game checks every run on the board that way before showing it. `verifier/` is the same check as WebAssembly.
+  It proves that the run followed the rules, not that a person's hands did it. Without internet you can run, but not for the board.
 - **Sounds** are worked out in the core (`core/src/sound.cpp`); a view in Basecamp can't play any.
 - **Runners** (bodies, hair, clothes, hats) are drawn in `ui/qml/figure.mjs`; what one wears is five bytes on the wire.
 
@@ -47,7 +55,9 @@ For macOS (Apple chips) and Linux (x86_64 and arm64, glibc 2.38 or newer).
 | `./run.sh` | The game in a window, against bots, without sound or network |
 | `./pack.sh packages` | Both Basecamp packages |
 | `test/sim.sh` | 100 races of bots: nobody stuck, same seed same race |
-| `core/test/run.sh` | The room's rules with 20 players on a bad line, cheating, the board, the sounds |
+| `core/test/run.sh` | The room's rules with 20 players on a bad line, cheating, the boards, the sounds, honest and faked runs |
+| `verifier/check.sh` | The High Score Run's rules, and its checker built twice (native, WebAssembly) with the same answers |
+| `test/run.sh BRIDGE OUT` | A High Score Run on screen against a real core (`core/test/build.sh DIR` makes the bridge) |
 | `qmltestrunner -input test/keys.qml` | Keys: talking, names, running |
 | `qmltestrunner -input test/alone.qml` | Playing alone still has sound |
 | `qml test/gun.qml` | The gun: a jump or running past the shooter makes it miss |
@@ -63,23 +73,26 @@ Pushing to GitHub runs `core/test/run.sh` and builds both packages on Linux (amd
 
 - **Opens:** connections of gamekit's real-time network (libp2p, inside the core) while the game is open, and Delivery's node
   for the board, if `delivery_module` is installed. `rln_module` is only asked whether there is a membership. Sound goes
-  to AudioToolbox, PulseAudio or ALSA. No microphone, no files of yours, no other addresses.
+  to AudioToolbox, PulseAudio or ALSA. When you start a High Score Run, one HTTPS request for the public random number, to
+  `api.drand.sh`, `api2.drand.sh` or `drand.cloudflare.com`; runs on the board are checked against the same. They see your
+  internet address, as every website does. No microphone, no files of yours, no other addresses.
 - **Sends:** to the room: your name, looks, chat and where your runner is. To everybody, over Logos Messaging
   (`/line-race/1/standings/json`): your name, points, wins and races with a public key and a signature. Store nodes keep these for a while.
   On the same topic, at most about every half hour: the public address of a relay that answers, without a name or signature, so that
   players whose own search finds none can use it (`Standings::relay`, `core/src/search.h`).
+  A new best High Score Run: your name, the metres, the whole run and a signature, on `/gk-line-race/1/scores/json`.
 - **Stores:** in the module's own folder `runner.key` (the key that signs your points, readable only by you) and
-  `standings.json`; in Basecamp's settings your name, looks, records and choices.
+  `standings.json`, and in `scores/` the High Score Run's board and your own runs; in Basecamp's settings your name, looks, records and choices.
 
-There is no verifier: positions come from each player's own machine and the host only checks them for plausibility, so the
-board is for fun and must not decide about anything of value.
+Only the High Score Run can be checked. In races positions come from each player's own machine and the host only checks them for
+plausibility, so the races' board is for fun and must not decide about anything of value.
 
 ## Borrowed code
 
 `core/rt` and `core/gk` are copies from [gamekit](https://github.com/vpavlin/gamekit) at `dba21cc`, MIT or Apache-2.0.
-`core/rt` is complete and unchanged. `core/gk` holds only the files the board needs, with one changed line in
-`delivery_node.cpp`: without an RLN membership it sets `enableKadDiscovery` to false, so that Delivery's node also starts
-where `libp2p_module` isn't installed. To see it: `diff -r GAMEKIT/sdk/gk core/gk`.
+`core/rt`, `core/gk`, `sdk/wasm` and `sdk/test` are unedited (`GAMEKIT/sdk/vendor.sh core --check`). When the core is built, `core/CMakeLists.txt`
+changes one line of `delivery_node.cpp`: without an RLN membership it sets `enableKadDiscovery` to false, so that Delivery's
+node also starts where `libp2p_module` isn't installed.
 `core/src/speaker.*` comes from MixNet Hoops, by the same author. All drawings and sounds are made by the code in this repository.
 
 ## Licence

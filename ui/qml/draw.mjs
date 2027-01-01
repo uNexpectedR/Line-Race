@@ -252,7 +252,7 @@ export function world(c, w, o) {
         if (k < 1) { zone(c, X, Y, S, q.x, ZONE, k * (0.8 + 0.2 * Math.sin(w.t * 40)), HOT); thundercloud(c, X(q.x), Y(6.4 + 2.5 * Math.max(0, 1 - k * 3)), S, true) }
         else if (w.t < q.t0 + 0.28) { thundercloud(c, X(q.x), Y(6.4), S, true); lightning(c, X(q.x), Y(6.4), X(q.x), Y(0), q.t0 * 50 + Math.floor(w.t * 14), S * 1.25) }
     }
-    if (LEN < x1) {                                                 // the finish: a flag that is part of the line
+    if (LEN < x1 && !w.endless) {                                                 // the finish: a flag that is part of the line
         const g = ground(LEN); c.strokeStyle = INK; c.lineWidth = 0.1 * S
         line(c, [X(LEN), Y(g), X(LEN), Y(g + 4.2)])
         for (let i = 0; i < 12; i++) {
@@ -275,6 +275,7 @@ export function world(c, w, o) {
         }
         c.globalAlpha = 1
     }
+    if (w.rub !== undefined && w.rub > x0 - 2.5) icon(c, "eraser", X(w.rub - 0.7 + 0.22 * Math.sin(w.t * 23)), Y(1.25 + 0.1 * Math.sin(w.t * 46)), 2.1 * S)      // it comes after you
     for (const d of o.dust) {
         c.globalAlpha = Math.max(0, d.life / d.full); c.fillStyle = d.col
         c.beginPath(); c.arc(X(d.x), Y(d.y), d.r * S, 0, 2 * Math.PI); c.fill()

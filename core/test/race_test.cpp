@@ -10,7 +10,7 @@
 #include "race.h"
 #include "sound.h"
 #include "standings.h"
-#include "game.h"
+#include "line.h"
 #include "search.h"
 using namespace line;
 using gk::rt::Bytes;

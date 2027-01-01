@@ -1,4 +1,4 @@
-#include "game.h"
+#include "line.h"
 #include "search.h"
 #include <sodium.h>
 

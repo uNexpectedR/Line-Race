@@ -136,7 +136,7 @@ export function told(w, id, s) {
     p.ex = Math.abs(x - p.x) < 4 ? x - p.x : 0; p.ey = Math.abs(y - p.y) < 2 ? y - p.y : 0
 }
 function guess(w, p) {
-    const s = p.last, d = Math.max(0, Math.min(0.4, w.t - s[0]))
+    const s = p.last, d = Math.max(w.endless ? -0.05 : 0, Math.min(0.4, w.t - s[0]))
     p.v = s[3]; p.on = s[6]; p.hold = s[7]; p.vy = s[4] - (p.on ? 0 : G * d); p.x = s[1] + p.v * d
     p.y = p.on ? ground(p.x) : s[2] + s[4] * d - G / 2 * d * d
     if (!p.on && p.st !== "fall" && !holeAt(w, p.x)) p.y = Math.max(p.y, ground(p.x))
