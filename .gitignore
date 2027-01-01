@@ -1,0 +1,4 @@
+packages/
+core/build/
+result*
+.DS_Store

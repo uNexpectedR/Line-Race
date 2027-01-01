@@ -1,0 +1,16 @@
+# The tests and the packages, on Linux and macOS
+name: build
+on: [push, pull_request, workflow_dispatch]
+permissions: { contents: read }
+jobs:
+  build:
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest] } }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - run: |
+          if [ "$(uname)" = Linux ]; then nix shell nixpkgs#gcc -c core/test/run.sh; else core/test/run.sh; fi
+      - run: ./pack.sh packages
+      - uses: actions/upload-artifact@v4
+        with: { name: "packages-${{ matrix.os }}", path: packages }

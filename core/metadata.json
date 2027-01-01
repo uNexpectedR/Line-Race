@@ -1,0 +1,46 @@
+{
+  "name": "line_race_core",
+  "display_name": "Line Race Core",
+  "icon": "icon.png",
+  "version": "0.1.0",
+  "author": "line-race",
+  "type": "core",
+  "interface": "universal",
+  "category": "games",
+  "description": "The network, the sounds and the all-time board behind Line Race: rooms for up to 20 runners over gamekit's real-time network, signed scores over Logos Messaging.",
+  "main": "line_race_core_plugin",
+  "dependencies": [],
+  "optional_dependencies": [
+    "delivery_module",
+    "rln_module"
+  ],
+  "nix": {
+    "packages": {
+      "build": [
+        "libsodium",
+        "tinycbor"
+      ],
+      "runtime": [
+        "libsodium",
+        "tinycbor"
+      ]
+    },
+    "external_libraries": [
+      {
+        "name": "libp2p",
+        "vendor_path": "lib"
+      }
+    ],
+    "cmake": {
+      "find_packages": [],
+      "extra_sources": [],
+      "extra_include_dirs": [
+        "src",
+        "rt",
+        "gk",
+        "lib"
+      ],
+      "extra_link_libraries": []
+    }
+  }
+}
