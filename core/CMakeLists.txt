@@ -14,7 +14,7 @@ logos_module(
     NAME line_race_core
     SOURCES
         src/line_race_core_impl.h src/line_race_core_impl.cpp
-        src/game.h src/game.cpp src/race.h src/race.cpp src/standings.h src/standings.cpp
+        src/game.h src/game.cpp src/search.h src/race.h src/race.cpp src/standings.h src/standings.cpp
         src/sound.h src/sound.cpp src/speaker.h src/speaker.cpp src/base64.cpp
         ${RT_SOURCES} ${GK_SOURCES}
     INCLUDE_DIRS src rt gk lib

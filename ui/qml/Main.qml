@@ -49,6 +49,13 @@ Item {
     // ---- the room, as last told
     readonly property bool hasCore: core !== null || (typeof logos !== "undefined" && logos !== null && typeof logos.callModuleAsync === "function")
     property bool solo: false                 // playing without a network
+    property real coreAt: 0                   // when the core last answered, and when a relay last did
+    property real linkAt: 0
+    property real begun: Date.now()
+    property real clock_: Date.now()
+    Timer { interval: 1000; repeat: true; running: root.hasCore && !root.racing; onTriggered: root.clock_ = Date.now() }
+    property int patience: 30000              // after that we say what is wrong instead of "Connecting"
+    readonly property string net: !hasCore ? "none" : lobby.relaysUp > 0 ? "up" : clock_ - Math.max(begun, coreAt) > patience ? "core" : coreAt > 0 && clock_ - Math.max(begun, linkAt) > patience ? "relay" : "wait"
     property var local: null
     property string mode: "menu"              // menu, joining, playing
     property int myId: 0
@@ -138,6 +145,7 @@ Item {
     function poll() {
         if (hasCore) call("lobby", [], r => {
             if (!r) return
+            root.coreAt = Date.now(); if (r.relaysUp > 0) root.linkAt = Date.now()
             if (r.relaysUp !== root.lobby.relaysUp || (r.rooms || []).length !== root.lobby.rooms.length) console.log("Line Race: relays", r.relaysUp, "rooms", (r.rooms || []).length)
             root.lobby = r
             if (r.board && JSON.stringify(r.board) !== JSON.stringify(root.board)) root.board = r.board

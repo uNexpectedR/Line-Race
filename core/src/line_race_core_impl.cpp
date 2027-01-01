@@ -10,7 +10,7 @@ struct LineRaceCorePrivate {
 
     line::Game& game(const std::string& dir) {
         std::lock_guard<std::mutex> l(m);
-        if (!g) g = std::make_unique<line::Game>(dir, gk::rt::libp2pNode(false), gk::deliveryTransport("line_race_core"));
+        if (!g) g = std::make_unique<line::Game>(dir, [] { return gk::rt::libp2pNode(false); }, gk::deliveryTransport("line_race_core"));
         return *g;
     }
 };

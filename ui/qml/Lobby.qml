@@ -167,7 +167,7 @@ Item {
                     x: 12; spacing: 8
                     readonly property bool up: lobby.game.hasCore && lobby.game.lobby.relaysUp > 0
                     Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 8; height: 8; radius: 4; color: parent.up ? "#63e6b4" : "#ffb35c" }
-                    Text { text: !lobby.game.hasCore ? "No network here" : lobby.game.solo ? "Playing alone" : parent.up ? "Online" : "Connecting"; color: D.QUIET; font.pixelSize: 13 }
+                    Text { text: !lobby.game.hasCore ? "No network here" : lobby.game.solo ? "Playing alone" : ({ up: "Online", core: "Not started", relay: "No connection" })[lobby.game.net] || "Connecting"; color: D.QUIET; font.pixelSize: 13 }
                 }
                 Btn { visible: lobby.inRoom && lobby.game.hasCore; width: parent.width; text: "Leave"; onHit: lobby.game.leaveRoom() }
             }
@@ -347,9 +347,11 @@ Item {
             readonly property var g: lobby.game
             readonly property bool going: g.mode === "joining" || (g.mode === "menu" && g.place_ !== "")
             title: "Play"
-            trouble: !!g.error && !going
+            trouble: (!!g.error || g.net === "core" || g.net === "relay") && !going
             line: going ? "Going to " + g.place_ + "..." : g.error ? g.error : !g.hasCore ? "This window has no network. Online games work inside Logos Basecamp."
-                : !(g.lobby.relaysUp > 0) ? "Looking for other players. The first time takes about 20 seconds." : "Join a live game, or start your own."
+                : g.net === "core" ? "The online part of the game didn't start. Quit Basecamp and open it again. If that doesn't help, remove Line Race and install it again."
+                : g.net === "relay" ? "No way to the other players yet. A firewall or this network may block the game. It keeps trying, and the bots are ready."
+                : g.net !== "up" ? "Looking for other players. The first time takes about 20 seconds." : "Join a live game, or start your own."
             // you, already running, and the one big button
             readonly property bool hero: height > 430
             readonly property int crowd: { let n = 0; for (const r of g.live) n += r.players; return n }

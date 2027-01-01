@@ -11,6 +11,7 @@
 #include "sound.h"
 #include "standings.h"
 #include "game.h"
+#include "search.h"
 using namespace line;
 using gk::rt::Bytes;
 using gk::rt::Writer;
@@ -124,6 +125,29 @@ int main() {
         int n = 0; auto on = std::make_shared<std::atomic<bool>>(false);
         auto f = Game::calm([&](const std::string&, const json&, int) -> json { n++; return {{"success", true}, {"value", json::array({1})}}; }, on);
         CHECK(f("discoLookup", {}, 1)["value"].size() == 1 && n == 1); *on = true; CHECK(f("discoLookup", {}, 1)["value"].empty() && n == 1); f("discoStartAdvertising", {}, 1); CHECK(n == 2); *on = false; f("discoLookup", {}, 1); CHECK(n == 3);
+    }
+    {   // a node that knows nobody is replaced; a relay from others is handed on once; neither goes on when it's time to stop
+        using Call = gk::rt::Discovery::Call; const json none = {{"success", true}, {"value", json::array()}, {"error", ""}}, one = {{"success", true}, {"value", json::array({{{"peerId", "x"}}})}, {"error", ""}};
+        std::atomic<int> made{0}, begun{0}; std::atomic<bool> stop{false}; std::mutex tm; std::vector<std::string> told;
+        auto make = [&]() -> Call { const int k = ++made; return [&, k](const std::string& m, const json&, int) -> json { begun += m == "start"; return m == "discoLookup" && k >= 2 ? one : none; }; };
+        auto dead = [&]() -> Call { ++made; return [&](const std::string&, const json&, int) -> json { return none; }; };
+        auto tell = [&] { std::lock_guard<std::mutex> l(tm); return told; }; auto quiet = [&] { return (bool)stop; };
+        auto begin = [](const Call& c) { c("createNode", {"{}"}, 1); c("start", json::array(), 1); c("discoRegisterInterest", {"/gamekit/relay/1"}, 1); };
+        { Call c = line::searching(make, tell, quiet, 500); begin(c); CHECK(c("discoLookup", {"/gamekit/relay/1", ""}, 5000)["value"].size() == 1); CHECK(made == 2 && begun == 2); c("discoLookup", {"/gamekit/relay/1", ""}, 1000); CHECK(made == 2); }
+        const std::string at = gk::rt::Discovery::encode({0x05050505u, 47700});
+        { Call c = line::searching(dead, tell, quiet, 60000); begin(c); std::thread later([&] { std::this_thread::sleep_for(std::chrono::milliseconds(700)); std::lock_guard<std::mutex> l(tm); told = {at}; });
+          const json v = c("discoLookup", {"/gamekit/relay/1", ""}, 5000)["value"]; later.join(); CHECK(v.size() == 1 && v[0]["services"][0]["id"] == "/gamekit/relay/1");
+          CHECK(c("discoLookup", {"/gamekit/relay/1", ""}, 500)["value"].empty()); stop = true; const auto t = std::chrono::steady_clock::now(); c("discoLookup", {"/gamekit/relay/1", ""}, 20000); CHECK(std::chrono::steady_clock::now() - t < std::chrono::milliseconds(300)); stop = false; }
+        // the whole way: Ada reaches a relay, Bob's search finds nothing, and Bob gets it over Messaging
+        Standings::minute = 900; { Standings ada(std::make_unique<Bus>(), ""), bob(std::make_unique<Bus>(), ""); ada.reached(at);
+          gk::rt::Discovery d(line::searching(dead, [&] { return bob.relays(); }, quiet, 60000), gk::rt::Discovery::Config{}); int ms = 0; while (d.relays().empty() && ms < 9000) { std::this_thread::sleep_for(std::chrono::milliseconds(50)); ms += 50; }
+          std::printf("a relay passed on over Messaging arrived after %d ms\n", ms); CHECK(d.relays().size() == 1 && gk::rt::Discovery::encode(d.relays()[0]) == at); stop = true; }
+        Standings::minute = 60000; { std::lock_guard<std::mutex> g(Bus::m()); Bus::ears().clear(); }
+        auto ok = [](const std::string& s) { std::string a; int64_t w; return Standings::relay({s.begin(), s.end()}, a, w); }; const int64_t now = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+        auto say = [&](uint32_t ip, int port, int64_t when) { return json{{"relay", gk::rt::Discovery::encode({ip, (uint16_t)port})}, {"when", when}}.dump(); };
+        CHECK(ok(say(0x05050505u, 47700, now))); for (uint32_t ip : {0x7F000001u, 0x0A000001u, 0xC0A80101u, 0xAC100001u, 0xA9FE0001u, 0x64400001u, 0xE0000001u}) CHECK(!ok(say(ip, 47700, now)));
+        CHECK(!ok(say(0x05050505u, 53, now)) && !ok(say(0x05050505u, 47700, now - 4 * 24 * 3600 * 1000LL)) && !ok(say(0x05050505u, 47700, now + 3600 * 1000)) && !ok("{\"relay\":5}") && !ok("[]"));
+        CHECK(Standings::check({at.begin(), at.end()}).empty());
     }
     {   // the board: totals grow, forgeries don't count
         CHECK(Standings::check({'{', '}'}).empty()); Standings a(std::make_unique<Bus>(), ""), b(std::make_unique<Bus>(), ""); a.name("Ada"); std::this_thread::sleep_for(std::chrono::milliseconds(300));

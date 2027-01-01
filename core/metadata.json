@@ -2,7 +2,7 @@
   "name": "line_race_core",
   "display_name": "Line Race Core",
   "icon": "icon.png",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "author": "line-race",
   "type": "core",
   "interface": "universal",

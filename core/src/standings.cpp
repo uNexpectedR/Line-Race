@@ -5,6 +5,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include "discovery.h"
 #include "wire.h"
 
 using nlohmann::json;
@@ -72,6 +73,22 @@ json Standings::check(const std::vector<unsigned char>& bytes) {
     return {{"pub", hex(pk, 32)}, {"name", name}, {"score", s}, {"wins", w}, {"races", r}, {"when", t}, {"sig", j["sig"]}};
 }
 
+bool Standings::relay(const std::vector<unsigned char>& bytes, std::string& at, int64_t& when) {
+    if (bytes.size() > 100) return false;
+    const json j = json::parse(bytes.begin(), bytes.end(), nullptr, false);
+    if (!j.is_object() || !j.contains("relay") || !j["relay"].is_string() || !j.contains("when") || !j["when"].is_number_integer()) return false;
+    gk::rt::Addr a; if (!gk::rt::Discovery::decode(j["relay"].get<std::string>(), a)) return false;
+    const uint32_t x = a.ip >> 24, y = a.ip >> 16 & 255;      // only addresses of the open internet
+    if (a.port < 1024 || x == 0 || x == 10 || x == 127 || x >= 224 || (x == 100 && y >= 64 && y < 128) || (x == 169 && y == 254) || (x == 172 && y >= 16 && y < 32) || (x == 192 && y == 168) || (x == 198 && (y == 18 || y == 19))) return false;
+    at = gk::rt::Discovery::encode(a); when = j["when"]; return when > nowMs() - 3 * 24 * 3600 * 1000LL && when < nowMs() + 10 * 60 * 1000;
+}
+void Standings::reached(const std::string& r) { std::lock_guard<std::mutex> l(m_); reached_ = r; }
+std::vector<std::string> Standings::relays() {
+    std::vector<std::pair<int64_t, std::string>> v; { std::lock_guard<std::mutex> l(m_); for (auto& [a, t] : relays_) v.push_back({t, a}); }
+    std::sort(v.rbegin(), v.rend()); std::vector<std::string> o; for (auto& x : v) if (o.size() < 3) o.push_back(x.second);
+    return o;
+}
+
 void Standings::keep(const json& e) {
     const std::string pub = e["pub"]; auto i = all_.find(pub);
     if (i != all_.end() && i->second.value("when", (int64_t)0) >= e.value("when", (int64_t)0)) return;
@@ -116,7 +133,7 @@ void Standings::save() {
 
 void Standings::run() {
     auto on = [this](const std::string&, std::vector<unsigned char> b) { std::lock_guard<std::mutex> l(m_); if (inbox_.size() < 500) inbox_.push_back(std::move(b)); cv_.notify_all(); };
-    bool up = false; int64_t upAt = 0, pastAt = 0, since = 0, sentAt = 0, askedAt = 0, shareAt = 0; int fails = 0, shares = 3; int64_t askedFrom = 0; std::shared_ptr<Past> past; std::string id;
+    bool up = false; int64_t upAt = 0, pastAt = 0, since = 0, sentAt = 0, askedAt = 0, shareAt = 0; int fails = 0, shares = 3; int64_t askedFrom = 0, relayAt = 0; std::shared_ptr<Past> past; std::string id;
     while (!stop_) {
         const int64_t now = nowMs(), min = minute;
         if (!up && now >= upAt) {
@@ -135,7 +152,7 @@ void Standings::run() {
             if (past->done) {
                 { std::lock_guard<std::mutex> l(m_); for (auto& b : past->got) inbox_.push_back(std::move(b)); }
                 const bool ok = past->ok; p.unlock(); past.reset();
-                if (ok) { since = askedFrom - 10 * 60 * 1000; if (!shareAt) shareAt = now + min / 3; }
+                if (ok) { since = askedFrom - 10 * 60 * 1000; if (!shareAt) { shareAt = now + min / 3; relayAt = now + randombytes_uniform((uint32_t)(min / 3)); } }
                 pastAt = now + (ok ? net_->historyEveryMs() : 10000);
             }
         }
@@ -143,19 +160,30 @@ void Standings::run() {
             askedAt = now; std::string o = net_->outcome(id); if (o.empty() && now - sentAt > min * 3 / 2) o = "no word";      // it may never say
             if (!o.empty()) { id.clear(); if (o == "sent") fails = 0; else { fails = std::min(fails + 1, 5); std::lock_guard<std::mutex> l(m_); due_ = true; } }
         }
-        std::string post, other;
+        std::string post, other, way;
         {
             std::unique_lock<std::mutex> l(m_);
             while (!inbox_.empty()) {
                 const auto b = std::move(inbox_.front()); inbox_.pop_front();
+                std::string at; int64_t when = 0;
+                if (relay(b, at, when)) {
+                    auto& t = relays_[at]; t = std::max(t, std::min(when, now));
+                    if (relays_.size() > 16) relays_.erase(std::min_element(relays_.begin(), relays_.end(), [](auto& p, auto& q) { return p.second < q.second; }));
+                    continue;
+                }
                 l.unlock(); const json e = check(b); l.lock();
                 if (e.is_object() && !e.empty() && e["pub"] != mine_) { heard_.insert(e["pub"].get<std::string>()); keep(e); }
             }
             // at most one post a minute, and one every half hour so that newcomers find it
             if (up && score_ > 0 && ((due_ && now - sentAt > (min << fails)) || now - sentAt > 30 * 60 * 1000)) { post = signedPost().dump(); due_ = false; sentAt = now; }
             if (up && shareAt && now > shareAt && shares > 0) { other = forgotten(); shares--; shareAt = now + min / 3; }
+            if (up && relayAt && now >= relayAt && !reached_.empty()) {
+                const auto i = relays_.find(reached_); relayAt = now + min / 3 + randombytes_uniform((uint32_t)min);
+                if (i == relays_.end() || now - i->second > 30 * 60 * 1000) { way = json{{"relay", reached_}, {"when", now}}.dump(); relays_[reached_] = now; }
+            }
             if (dirty_) { save(); dirty_ = false; }
         }
+        if (!way.empty()) { std::string why; net_->send(kTopic, std::vector<unsigned char>(way.begin(), way.end()), why); }
         if (!other.empty()) { std::string why; net_->send(kTopic, std::vector<unsigned char>(other.begin(), other.end()), why); }
         if (!post.empty()) {
             std::string why;

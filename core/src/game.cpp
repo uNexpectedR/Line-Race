@@ -1,12 +1,13 @@
 #include "game.h"
+#include "search.h"
 #include <sodium.h>
 
 using nlohmann::json;
 namespace line {
-Game::Game(const std::string& dir, gk::rt::Discovery::Call libp2p, std::unique_ptr<gk::ScoreTransport> messaging, bool silent)
+Game::Game(const std::string& dir, std::function<gk::rt::Discovery::Call()> node, std::unique_ptr<gk::ScoreTransport> messaging, bool silent)
     : board_(std::move(messaging), dir), sound_(silent) {
     gk::rt::RoomOptions o;
-    o.game = "line_race"; o.envPrefix = "LINERACE"; o.dir = dir; if (libp2p) o.libp2p = calm(std::move(libp2p), racing_); o.max = kMost; o.word = "room";
+    o.game = "line_race"; o.envPrefix = "LINERACE"; o.dir = dir; if (node) o.libp2p = calm(searching(std::move(node), [this] { return board_.relays(); }, [racing = racing_, closing = closing_] { return *racing || *closing; }), racing_); o.max = kMost; o.word = "room";
     o.host = [](const json& c, bool, gk::rt::RoomOptions::HostSend send) { return hostRace(std::move(send), randombytes_random(), gk::rt::Room::num(c, "bots", -1, -1, kBots)); };
     o.play = [this](const std::string&, gk::rt::RoomOptions::PlayerSend send) { return playRace(std::move(send), [this](const Gain& g, bool arrived) { if (arrived) board_.raced(g.beaten, g.won); }); };
     room_ = std::make_unique<gk::rt::Room>(o);
@@ -21,6 +22,8 @@ std::string Game::lobby() {
     json j = json::parse(room_->lobby(), nullptr, false);
     if (!j.is_object()) j = json::object();
     j["board"] = board_.list(100);
+    if (j.contains("relays")) for (const auto& r : j["relays"])                         // a public one that answers: others may be looking for it
+        if (gk::rt::Addr a; r.value("up", false) && !r.value("lan", false) && !r.value("mine", false) && !r.value("allowlist", false) && gk::rt::Addr::parse(r.value("at", std::string()), a, 0)) { board_.reached(gk::rt::Discovery::encode(a)); break; }
     if (j.contains("match") && j["match"]["code"].is_string()) {                        // our own room's number, as the list of rooms writes it
         gk::rt::RoomInfo me; gk::rt::Addr at;
         if (gk::rt::Node::readCode(j["match"]["code"].get<std::string>(), me.id, at)) j["match"]["id"] = me.idText();

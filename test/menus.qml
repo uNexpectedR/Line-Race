@@ -9,10 +9,13 @@ Item {
     width: 1000; height: 640
     property var said: []
     property string state_: "menu"
+    property int relays: 1
+    property bool dead: false                 // the core says nothing
     readonly property var rooms: [["Thunder Road", 7], ["Bean Street", 20], ["My Own Place", 2]].map((r, i) => ({ id: "r" + i, name: r[0], players: r[1], max: 20, info: "racing 1", ping: 20 }))
     function answer(n, a, cb) {
+        if (dead) return
         if (n === "command") { const c = JSON.parse(a[0]); said.push(c); if (c.do === "host" || c.do === "join") state_ = "playing"; if (c.do === "leave") state_ = "menu" }
-        const r = { ok: true, state: state_, me: 1, host: true, relaysUp: 1, rooms: rooms, board: { status: "online", entries: [] } }
+        const r = { ok: true, state: state_, me: 1, host: true, relaysUp: relays, rooms: rooms, board: { status: "online", entries: [] } }
         if (n === "frame" && state_ === "playing") Object.assign(r, { rv: 1, roster: [{ id: 1, name: "Ada", color: 0, hat: 0, wear: [0, 0, 0, 0, 0], ready: false, bot: false }], race: { no: 0, seed: 1, phase: "ready", t: 0, left: 0, racers: [], bots: JSON.parse(a[0]).crew || 0 }, result: [], s: [], ev: [] })
         cb(JSON.stringify(r))
     }
@@ -28,6 +31,17 @@ Item {
         }
         function page(name) { const wide = look(g, i => i.tab !== undefined && i.pages, [])[0]; if (wide.wide) tap(word(name)); else tap(btn(name)); wait(260); compare(wide.tab, wide.pages.find(p => p[1] === name)[0]) }
         function last() { return all.said[all.said.length - 1] }
+        function test_trouble() {             // what the menu says while there is no way to the others, and that it fits
+            for (const size of [[1000, 640], [642, 440]]) {
+                all.width = size[0]; all.height = size[1]; all.state_ = "menu"; all.relays = 0; all.dead = false; g = view.createObject(all, { patience: 1500, myName: "Ada", made: true, entered: true }); waitForRendering(all)
+                const line = () => look(g, i => i.trouble !== undefined && i.line !== undefined, [])[0]
+                compare(g.net, "wait"); verify(line().line.startsWith("Looking")); tryCompare(g, "net", "relay", 4000); verify(line().line.startsWith("No way")); verify(line().trouble); compare(g.live.length > 0, true)
+                const list = look(g, i => i.cellHeight !== undefined, [])[0]; verify(list.height >= list.cellHeight, "a game still fits: " + list.height)
+                all.relays = 1; tryCompare(g, "net", "up", 3000); verify(!line().trouble); all.dead = true; all.relays = 0; g.destroy(); wait(50)
+                g = view.createObject(all, { patience: 1500, myName: "Ada", made: true, entered: true }); tryCompare(g, "net", "core", 4000); verify(line().line.startsWith("The online part")); all.dead = false; tryCompare(g, "net", "relay", 2500); g.destroy(); wait(50)
+            }
+            all.relays = 1
+        }
         function test_clicks_data() { return [{ tag: "large", w: 1000, h: 640 }, { tag: "small", w: 642, h: 440 }] }
         function test_clicks(d) {
             all.width = d.w; all.height = d.h; all.state_ = "menu"; all.said = []; g = view.createObject(all); waitForRendering(all)
