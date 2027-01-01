@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "name": "line-race",
+  "displayName": "Line Race",
+  "description": "A race for up to 20 on one straight line, for Logos Basecamp.",
+  "homepage": "https://github.com/uNexpectedR/Line-Race",
+  "indexUrl": "https://raw.githubusercontent.com/uNexpectedR/Line-Race/main/catalog/index.json",
+  "trustedSigners": []
+}

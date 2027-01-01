@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 2,
+  "repositoryName": "line-race",
+  "generatedAt": "2027-01-01T11:06:40Z",
+  "packages": [
+    {
+      "name": "line_race_core",
+      "versions": [
+        {
+          "releasedAt": "2027-01-01T11:06:40Z",
+          "publisherRef": "line_race_core-v0.1.0",
+          "url": "https://github.com/uNexpectedR/Line-Race/releases/download/v0.1.0/line_race_core.lgx",
+          "size": 39690250,
+          "sha256": "41f16094fd0b5609bb49adee3f44f4977a39c48f384e55b0fd4af6b1d1203146",
+          "rootHash": "bf77dd3c33ec2313ce7d1951e0cad87717496524c223332664f08f6b1bdc5e9c",
+          "manifest": {
+            "author": "line-race",
+            "category": "games",
+            "dependencies": [],
+            "description": "The network, the sounds and the all-time board behind Line Race: rooms for up to 20 runners over gamekit's real-time network, signed scores over Logos Messaging.",
+            "display_name": "Line Race Core",
+            "hashes": {
+              "assets": "f8bb9f6907ce660605185b22d9a4733b11241acc305da779dc1f78a909ef77aa",
+              "root": "bf77dd3c33ec2313ce7d1951e0cad87717496524c223332664f08f6b1bdc5e9c",
+              "variants": "fd8cfbb7d83157fcfef8a1cc9d09667ccd67a433ac1ceefba63065d8e002cc9d",
+              "variants/darwin-arm64": "2af72c04dc3da0768d80abbe322d2bec03f97258a8c6df33fec6a45747bf4d42",
+              "variants/linux-amd64": "9158683251e3e2884a3b20d43b70656ad104b5413c2e2e4b1e638bf3c60e1b99",
+              "variants/linux-arm64": "e7fa135e2c14599d8eb98b6aca04d15cc9fa93d1177794cde47ce6fbcaa5588d"
+            },
+            "icon": "assets/icon.png",
+            "main": {
+              "darwin-arm64": "line_race_core_plugin.dylib",
+              "linux-amd64": "line_race_core_plugin.so",
+              "linux-arm64": "line_race_core_plugin.so"
+            },
+            "manifestVersion": "0.6.0",
+            "name": "line_race_core",
+            "optional_dependencies": [
+              "delivery_module",
+              "rln_module"
+            ],
+            "type": "core",
+            "version": "0.1.0"
+          },
+          "icon": {
+            "path": "icons/f6037689f1e08d7be7893e362d9087df6f4a995738911370149cd383104d2d1d.png",
+            "sha256": "f6037689f1e08d7be7893e362d9087df6f4a995738911370149cd383104d2d1d",
+            "size": 59549
+          },
+          "urls": [
+            "https://github.com/uNexpectedR/Line-Race/releases/download/v0.1.0/line_race_core.lgx"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "line_race",
+      "versions": [
+        {
+          "releasedAt": "2027-01-01T11:06:40Z",
+          "publisherRef": "line_race-v0.1.0",
+          "url": "https://github.com/uNexpectedR/Line-Race/releases/download/v0.1.0/line_race.lgx",
+          "size": 426010,
+          "sha256": "6263fd9201d6742867c90a44210429f1227003e5e0e7b5be067d021becb3be75",
+          "rootHash": "eef4406e80f1a0d74d193bb4a203a3e6535b704f67cfa47e9c3638af682065b5",
+          "manifest": {
+            "author": "line-race",
+            "category": "games",
+            "dependencies": [
+              {
+                "name": "line_race_core",
+                "version": ">=0.1.0"
+              }
+            ],
+            "description": "A race for up to 20 on one straight line. Hold to run, let go to brake, jump over what comes, and use what you pick up when it hurts most. Rooms you join with one click, bots, and an all-time leaderboard.",
+            "display_name": "Line Race",
+            "hashes": {
+              "assets": "b298c45d9f67efd0b49d0f38f336c79c661f1bab69b677a700bc185583a81f66",
+              "root": "eef4406e80f1a0d74d193bb4a203a3e6535b704f67cfa47e9c3638af682065b5",
+              "variants": "7c928902680b03f8d65f581218606d1097a5ee03c30fbd1d9cf51ca6792d2eb3",
+              "variants/darwin-arm64": "c7da9826f172108a7aa3325c698547131213b6fe613dc52c0f2c686cf665cac6",
+              "variants/linux-amd64": "c7da9826f172108a7aa3325c698547131213b6fe613dc52c0f2c686cf665cac6",
+              "variants/linux-arm64": "c7da9826f172108a7aa3325c698547131213b6fe613dc52c0f2c686cf665cac6"
+            },
+            "icon": "assets/icon.png",
+            "main": {},
+            "manifestVersion": "0.6.0",
+            "name": "line_race",
+            "type": "ui_qml",
+            "version": "0.1.0",
+            "view": "qml/Main.qml"
+          },
+          "icon": {
+            "path": "icons/f6037689f1e08d7be7893e362d9087df6f4a995738911370149cd383104d2d1d.png",
+            "sha256": "f6037689f1e08d7be7893e362d9087df6f4a995738911370149cd383104d2d1d",
+            "size": 59549
+          },
+          "urls": [
+            "https://github.com/uNexpectedR/Line-Race/releases/download/v0.1.0/line_race.lgx"
+          ]
+        }
+      ]
+    }
+  ]
+}

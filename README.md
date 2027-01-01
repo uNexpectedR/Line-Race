@@ -12,6 +12,16 @@ you pick up a cork gun, thunder, a stink cloud, an eraser and more, and use them
 | Say something | Enter; 1 to 4 are ready-made |
 | Menu | Esc |
 
+## Install
+
+In Basecamp, open **Settings > Package Repositories**, add this address and install Line Race under **Applications**:
+
+```text
+https://raw.githubusercontent.com/uNexpectedR/Line-Race/main/logos-repo.json
+```
+
+For macOS (Apple chips) and Linux (x86_64 and arm64, glibc 2.38 or newer).
+
 ## How it works
 
 - **Your runner lives on your machine,** so it never waits for the network. The host keeps the clock, starts and ends
